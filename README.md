@@ -66,7 +66,7 @@ For banners, pair `bg-success-bg` with `text-success-foreground` (or the corresp
 
 Primary buttons are white on `#B94C41` (5.0:1, WCAG AA for normal text; hover 6.4:1, pressed 7.8:1). The earlier `#D86A5D` coral measured 3.42:1 with white and no longer carries text or controls. It remains as `--brand` for decoration only: the wordmark dot, large display text, and small illustrations. Form control borders use `--input` (3.4:1 on white) so fields remain visible; `--border` is for decorative hairlines.
 
-Notebook examples are interactive illustrations. Google login and account settings now connect to the Express backend. Real notebooks come in later migration stages. All packages and configuration belong to this client repo; no `old-*` files or environment values are loaded.
+Notebook examples are interactive illustrations. Google login and account settings now connect to the Express backend. Real notebooks come in later migration stages. All packages and configuration belong to this client repo.
 
 Agents must stop any client server they start after testing, including on failure. Leave user-started servers alone.
 

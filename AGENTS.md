@@ -6,7 +6,7 @@ Stack: Next.js (App Router), React, TypeScript, Tailwind CSS v4, locally owned s
 
 ## Repository rules
 
-- All packages and configuration live in `client/`. Never import code or env values from `old-client/` or other sibling folders; `old-client/` is a behavioral reference only.
+- All packages and configuration live in `client/`. Never import code or env values from sibling folders.
 - Do not change API contracts, auth logic, routes, or product copy as part of a visual change.
 - Add shadcn components with `npx shadcn@latest add <component>`, then immediately conform them to this file (see "Adding or adapting shared components"). Check `package.json` and the new file's imports afterwards: when `dropdown-menu` was added, the CLI installed an unrelated npm package named `cn` and imported `cn` from it instead of `@/lib/utils`.
 - Completion checks for any change: `npm run lint`, `npm run typecheck`, `npm run build` must all pass. Stop any dev or start server you launched, including on failure. Leave user-started servers alone.
