@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/components/workspaces/format-date";
 import { ApiRequestError, errorMessage } from "@/lib/api-client";
 import { deleteKnowledgeBase, getKnowledgeBase, type KnowledgeBase } from "@/lib/knowledge-bases-api";
-import { deleteSource, listSources, uploadFileSource, type Source } from "@/lib/sources-api";
+import { deleteSource, listSources, type Source } from "@/lib/sources-api";
 import { getWorkspace } from "@/lib/workspaces-api";
 
 type LoadState = "loading" | "ready" | "missing" | "error";
@@ -84,20 +84,29 @@ export default function KnowledgeBasePage() {
     return () => { cancelled = true; };
   }, [workspaceId]);
 
-  const upload = useCallback(
-    (file: File) => uploadFileSource(workspaceId, knowledgeBaseId, file),
-    [workspaceId, knowledgeBaseId],
-  );
   const uploads = useUploadQueue({
-    upload,
+    workspaceId,
+    knowledgeBaseId,
     // Without a loaded list there is nothing to add to; "Try again" loads the full list.
-    onUploaded: source => setSources(current => (current ? [source, ...current] : current)),
-    onFinished: added => { if (added > 0) setNotice(added === 1 ? "1 file added." : `${added} files added.`); },
+    onAdded: source => setSources(current => (current ? [source, ...current] : current)),
   });
+  // Once files are waiting to be added, adding them is the one main action of the page.
+  const hasFilesToAdd = uploads.items.some(item => item.status === "ready");
 
   function addFiles(files: File[]) {
     setNotice("");
     uploads.enqueue(files);
+  }
+
+  async function confirmFiles() {
+    setNotice("");
+    const added = await uploads.confirm();
+    if (added > 0) setNotice(added === 1 ? "1 file added." : `${added} files added.`);
+  }
+
+  function cancelFiles() {
+    setNotice("");
+    uploads.cancelAll();
   }
 
   const dragging = useFileDrop(addFiles, state === "ready" && dialog === "");
@@ -175,7 +184,7 @@ export default function KnowledgeBasePage() {
       actions={<>
         {/* On phones this moves into the menu, so the header keeps one row: Upload files and the menu. */}
         <Button variant="outline" className="max-sm:hidden" onClick={() => open("web-page")}><Globe aria-hidden="true" />Add web page</Button>
-        <Button className="max-sm:flex-1" onClick={chooseFiles}><Upload aria-hidden="true" />Upload files</Button>
+        <Button variant={hasFilesToAdd ? "outline" : "default"} className="max-sm:flex-1" onClick={chooseFiles}><Upload aria-hidden="true" />Upload files</Button>
         <ActionMenu label="Knowledge base actions" entries={[
           { kind: "action", label: "Add web page", icon: Globe, className: "sm:hidden", onSelect: () => open("web-page") },
           { kind: "action", label: "Edit name and description", icon: Pencil, onSelect: () => open("edit") },
@@ -208,6 +217,9 @@ export default function KnowledgeBasePage() {
 
       {uploads.items.length > 0 && <UploadTray
         items={uploads.items}
+        confirmError={uploads.confirmError}
+        onConfirm={() => { void confirmFiles(); }}
+        onCancelAll={cancelFiles}
         onRetry={uploads.retry}
         onDismiss={uploads.dismiss}
         onClearFailed={uploads.clearFailed}
