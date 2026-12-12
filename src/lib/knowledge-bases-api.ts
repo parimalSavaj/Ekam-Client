@@ -18,9 +18,21 @@ function pathFor(workspaceId: string, id: string): string {
   return `${basePath(workspaceId)}/${encodeURIComponent(id)}`;
 }
 
-export async function listKnowledgeBases(workspaceId: string): Promise<KnowledgeBase[]> {
-  const data = await apiRequest<{ knowledgeBases: KnowledgeBase[] }>(basePath(workspaceId));
-  return data.knowledgeBases;
+export type KnowledgeBasePage = {
+  knowledgeBases: KnowledgeBase[];
+  /** Starts at 1. */
+  page: number;
+  pageSize: number;
+  /** Knowledge bases in the whole workspace, not only on this page. */
+  total: number;
+};
+
+/** Cards per page. Fills whole rows in the 2 and 3 column grids. */
+const PAGE_SIZE = 12;
+
+/** One page, oldest first. A page after the last one comes back empty. */
+export function listKnowledgeBases(workspaceId: string, page: number): Promise<KnowledgeBasePage> {
+  return apiRequest<KnowledgeBasePage>(`${basePath(workspaceId)}?page=${page}&pageSize=${PAGE_SIZE}`);
 }
 
 export function getKnowledgeBase(workspaceId: string, id: string): Promise<KnowledgeBase> {
