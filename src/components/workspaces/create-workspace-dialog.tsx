@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api-client";
 import { createWorkspace, type Workspace } from "@/lib/workspaces-api";
 
+/** `onCreated` must leave this page: after a successful create the dialog stays in its loading state. */
 export function CreateWorkspaceDialog({
   open,
   onOpenChange,
@@ -36,10 +37,11 @@ export function CreateWorkspaceDialog({
     setPending(true);
     setError("");
     try {
-      onCreated(await createWorkspace(trimmed));
+      const created = await createWorkspace(trimmed);
+      // Stay in the loading state: the new page is still opening, and a second click would create a duplicate.
+      onCreated(created);
     } catch (cause) {
       setError(errorMessage(cause));
-    } finally {
       setPending(false);
     }
   }

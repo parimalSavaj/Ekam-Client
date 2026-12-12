@@ -23,7 +23,7 @@ export type Source = {
  * Largest file the upload dialog accepts, in megabytes. It matches the server default
  * (UPLOAD_MAX_FILE_MB); the server stays the authority and rejects larger files with its own message.
  */
-export const MAX_FILE_MB = 20;
+export const MAX_FILE_MB = 50;
 
 function basePath(workspaceId: string, knowledgeBaseId: string): string {
   return `/api/workspaces/${encodeURIComponent(workspaceId)}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/sources`;

@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { CircleCheck } from "lucide-react";
 import { PageHeader } from "@/components/platform/page-header";
+import { UserAvatar } from "@/components/platform/user-avatar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,7 +72,7 @@ export default function AccountPage() {
         <CardHeader><CardTitle asChild><h2>Your profile</h2></CardTitle></CardHeader>
         <CardContent className="grid gap-5">
           <div className="flex items-center gap-4">
-            {current.user.image && <Image unoptimized src={current.user.image} alt="Your Google profile" width={52} height={52} className="rounded-full" />}
+            <UserAvatar name={current.user.name} email={current.user.email} image={current.user.image} />
             <div className="min-w-0 wrap-anywhere"><strong className="font-medium">{current.user.name}</strong><p className="text-sm text-muted-foreground">{current.user.email}</p></div>
           </div>
           <form className="grid max-w-sm gap-3" onSubmit={event => { event.preventDefault(); void perform("save", async () => {

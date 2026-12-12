@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/api-client";
 import { createKnowledgeBase, type KnowledgeBase } from "@/lib/knowledge-bases-api";
 
+/** `onCreated` must leave this page: after a successful create the dialog stays in its loading state. */
 export function CreateKnowledgeBaseDialog({
   workspaceId,
   open,
@@ -41,12 +42,10 @@ export function CreateKnowledgeBaseDialog({
     setError("");
     try {
       const created = await createKnowledgeBase(workspaceId, { name: trimmed, description });
-      setName("");
-      setDescription("");
+      // Stay in the loading state: the new page is still opening, and a second click would create a duplicate.
       onCreated(created);
     } catch (cause) {
       setError(errorMessage(cause));
-    } finally {
       setPending(false);
     }
   }

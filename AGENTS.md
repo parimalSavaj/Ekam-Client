@@ -120,6 +120,7 @@ Use and extend what exists. All shared primitives are in `src/components/ui`; sh
 | Breadcrumb trail | `Breadcrumbs` (`components/platform/breadcrumbs.tsx`) | Every nested authenticated page (a page below a list page) puts it above `PageHeader`, for example Workspaces / Product team / Handbook. Parents are links, the last item is the current page (`aria-current="page"`). Do not add separate "back" buttons |
 | Page title block | `PageHeader` (`components/platform/page-header.tsx`) | Eyebrow, serif h1, description, `meta` (counts and dates, as a `DotList`) and `actions`. Every authenticated page starts with it. Actions: at most one `default` button, then an `ActionMenu` for the rest. On phones the actions are one row: give the primary button `max-sm:flex-1` and move other visible buttons into the menu (`max-sm:hidden` on the button, an entry with `className: "sm:hidden"` in the menu) |
 | Section of a page | `SectionHeader` (`components/platform/section-header.tsx`) | The section's h2 with an optional count and controls on the right. The h2 can take focus from code (`tabIndex={-1}`, no outline), for example after the item that had focus was deleted |
+| User photo | `UserAvatar` (`components/platform/user-avatar.tsx`) | Google photo, or the first letter of the name on `bg-secondary` when there is no photo or it fails to load |
 | Facts in one line | `DotList` (`components/platform/dot-list.tsx`) | "PDF · 12 MB · Added 30 Oct 2026". Lines break only between facts, never inside one |
 | No content yet | `EmptyState` (`components/platform/empty-state.tsx`) | Icon, a heading that says what to do, one sentence on why, optional actions. When the page header already holds the primary action, the empty state's buttons are `outline`. A drop target adds `border-dashed border-input` |
 | Loading and failed first load | `CardGridPlaceholder`, `RowListPlaceholder`, `HeaderPlaceholder` (`components/platform/loading-placeholders.tsx`); `LoadError` (`components/platform/load-error.tsx`) | Placeholders are static `bg-secondary` shapes in the real layout, with an `sr-only` label and `aria-busy`; they never pulse. `LoadError` is the error `Alert` plus an outline "Try again" |
@@ -152,7 +153,7 @@ One behavior per state across all components.
 | Active / pressed | One step darker than hover (`primary-active`, `secondary-active`, `destructive-active`, `primary-soft-hover`) |
 | Selected | `primary-soft` + `primary-soft-foreground` for navigation and toggle buttons (`aria-pressed`); `foreground` fill for pill tabs; `primary-soft` fill + `primary-soft-foreground` text + `primary` underline for line tabs |
 | Disabled | `disabled` attribute (not just a style); 50% opacity and no pointer events are built in. Always keep the reason discoverable (inline message or label) |
-| Loading | `Button loading` (spinner + `aria-busy` + disabled). Keep the label, optionally change the wording ("Connecting to Google..."). Only the clicked button shows the spinner |
+| Loading | `Button loading` (spinner + `aria-busy` + disabled). Keep the label, optionally change the wording ("Connecting to Google..."). Only the clicked button shows the spinner. When success opens another page, keep it loading until that page shows, so a second click cannot repeat the action |
 | Error | `Alert variant="error"` for messages; `aria-invalid` on the field. Text must say what happened and what to do |
 
 Motion:
@@ -184,6 +185,7 @@ Where things live:
 - Shared primitives: `src/components/ui/*`. Cross-page composites: `src/components/brand.tsx`, `src/components/platform/*`, `src/components/auth/*`.
 - Page-specific components: `src/components/<area>/`.
 - Calls to the Express API: `src/lib/api-client.ts` (`apiRequest`, `ApiRequestError`, `errorMessage`) plus one `src/lib/<feature>-api.ts` per feature. They send the session cookie and reuse `NEXT_PUBLIC_AUTH_URL`; show `errorMessage(cause)` in an `Alert`. Do not add a data-fetching library without approval.
+- Content-Security-Policy: `src/proxy.ts`. A new outside origin (API, images, scripts) must be added there or the browser blocks it. Keep `await connection()` in the root layout: without it pages are prerendered without a nonce and their scripts are blocked.
 - `cn()` from `@/lib/utils` merges class names.
 
 How to work:

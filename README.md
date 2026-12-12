@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. No environment variables or backend are required.
+Copy `.env.example` to `.env` first; its values are required. Then open http://localhost:3000.
 
 ## Checks and production
 
@@ -75,3 +75,9 @@ Agents must stop any client server they start after testing, including on failur
 Set `NEXT_PUBLIC_AUTH_URL=http://localhost:5000` in the client-local `.env`. This is the browser-facing Express origin; no secrets belong in client configuration. Use `/login` for Google-only login, `/app` for the authenticated landing screen, and `/account` for profile/session settings. Both first-time and returning users choose Login with Google. No registration/password forms or mail service are present.
 
 Run the full local stack with root `make start`; it applies server migrations first. Production must provide NEXT_PUBLIC_AUTH_URL at build time and use HTTPS with frontend/API on the same site. The backend enforces cookie sessions independently of the client UI. Builds use Webpack, matching the Docker development setup and avoiding local Turbopack worker issues on Windows.
+
+## Content-Security-Policy
+
+`src/proxy.ts` sends a Content-Security-Policy with a new nonce for every page request, so the browser runs only our own scripts. The root layout calls `connection()` to render every page per request, because a page built ahead of time cannot carry a nonce. The other security headers are in `next.config.ts`.
+
+Set `STORAGE_ORIGIN` (see `.env.example`) to the address browsers upload files to. It is read when the server runs, not at build time. Pages fail with an error when it is missing. When a page needs a new outside address (an API, image host or script), add it to the matching line in `src/proxy.ts`; otherwise the browser blocks it.
