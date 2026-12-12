@@ -39,7 +39,7 @@ export function LandingHome() {
     <header className="landing-header">
       <Brand />
       <nav className="landing-nav" aria-label="Landing navigation"><a href="#how-it-works">How it works</a><a href="#preview">A little preview <ArrowDown size={13} aria-hidden="true" /></a></nav>
-      <Button asChild><Link href="/login">Login with Google <ArrowRight className="header-cta-icon transition-transform group-hover/button:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" /></Link></Button>
+      <Button variant="outline" asChild><Link href="/login">Login with Google <ArrowRight className="header-cta-icon transition-transform group-hover/button:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" /></Link></Button>
     </header>
     <main id="main-content" tabIndex={-1} className="landing-main focus-visible:outline-none">
       <section className="hero" aria-labelledby="hero-title">

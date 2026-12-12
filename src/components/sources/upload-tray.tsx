@@ -59,6 +59,7 @@ export function UploadTray({
           </p>}
         </div>
         {canConfirm && <div className="flex flex-wrap gap-2">
+          {failed > 0 && <Button variant="ghost" size="sm" onClick={onClearFailed}>Clear failed</Button>}
           <Button variant="outline" size="sm" onClick={onCancelAll}>Cancel</Button>
           <Button size="sm" onClick={onConfirm}>{ready === 1 ? "Add 1 file" : `Add ${ready} files`}</Button>
         </div>}

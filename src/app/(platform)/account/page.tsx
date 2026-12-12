@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck } from "lucide-react";
+import { CardRowsPlaceholder } from "@/components/platform/loading-placeholders";
 import { PageHeader } from "@/components/platform/page-header";
 import { UserAvatar } from "@/components/platform/user-avatar";
 import { Alert } from "@/components/ui/alert";
@@ -20,7 +21,8 @@ export default function AccountPage() {
   const router = useRouter();
   const { data, refetch } = authClient.useSession();
   const [name, setName] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<Session[]>([]);
+  // Null until the first load finishes, so "still loading" and "nothing to show" are not mixed up.
+  const [sessions, setSessions] = useState<Session[] | null>(null);
   const [sessionError, setSessionError] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -110,8 +112,9 @@ export default function AccountPage() {
           })}>Log out other devices</Button>
         </CardHeader>
         <CardContent>
-          {sessionError ? <div className="grid justify-items-start gap-3"><Alert variant="error">{sessionError}</Alert><Button variant="outline" onClick={() => void loadSessions()}>Try again</Button></div>
-            : sessions.length === 0 ? <p className="text-sm text-muted-foreground">Loading sessions...</p>
+          {sessionError ? <div className="grid justify-items-start gap-3"><Alert variant="error">{sessionError}</Alert><Button variant="outline" onClick={() => { setSessionError(""); void loadSessions(); }}>Try again</Button></div>
+            : sessions === null ? <CardRowsPlaceholder label="Loading sessions..." />
+            : sessions.length === 0 ? <p className="text-sm text-muted-foreground">No active sessions to show.</p>
             : <ul className="divide-y divide-border border-y">{sessions.map(session => <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div className="min-w-0"><strong className="font-medium">{session.id === current.session.id ? "This device" : "Other device"}</strong><p className="text-xs wrap-anywhere text-muted-foreground">{session.userAgent || "Browser details unavailable"}</p><small className="text-xs text-muted-foreground">Expires {new Date(session.expiresAt).toLocaleDateString()}</small></div>
               {session.id !== current.session.id && <Button variant="outline" disabled={busy} loading={pending === `revoke-${session.id}`} onClick={() => void perform(`revoke-${session.id}`, async () => {

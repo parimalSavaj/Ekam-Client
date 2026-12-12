@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BookOpen, Building, LogOut, Settings, type LucideIcon } from "lucide-react";
 import { AuthCard, AuthScreen } from "@/components/auth/auth-screen";
 import { Brand } from "@/components/brand";
+import { UserAvatar } from "@/components/platform/user-avatar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -68,7 +69,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
         <SidebarLink href="/account" icon={Settings} pathname={pathname}>Account settings</SidebarLink>
       </nav>
       <div className="mt-auto flex items-center gap-3 max-sm:justify-center">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary-hover text-sm font-semibold" aria-hidden="true">{data.user.name.slice(0, 1).toUpperCase()}</span>
+        <UserAvatar size="sm" alt="" name={data.user.name} email={data.user.email} image={data.user.image} />
         <div className="min-w-0 wrap-anywhere max-sm:sr-only"><strong className="block text-sm font-medium">{data.user.name}</strong><small className="block text-xs text-muted-foreground">{data.user.email}</small></div>
       </div>
       <Button variant="ghost" loading={busy} onClick={logout} className="sm:justify-start max-sm:flex-col max-sm:gap-1 max-sm:px-1 max-sm:has-[>svg]:px-1 max-sm:py-2 max-sm:text-xs"><LogOut aria-hidden="true" />{busy ? "Logging out..." : "Log out"}</Button>

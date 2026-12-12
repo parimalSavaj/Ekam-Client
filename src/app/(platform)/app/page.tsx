@@ -50,14 +50,8 @@ export default function AppPage() {
     ? [...workspaces].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, RECENT_LIMIT)
     : null;
 
-  return <>
-    <PageHeader
-      eyebrow="YOUR SPACE"
-      title={<span className="wrap-anywhere">{`Welcome, ${firstName || "there"}.`}</span>}
-      description="Bring what your team knows into one place, organized so it is easy to find and ask about."
-    />
-
-    <section aria-labelledby="how-it-works" className="mb-12">
+  const guide = (
+    <section aria-labelledby="how-it-works">
       <SectionHeader id="how-it-works" title="How Ekam is organized" />
       <Card className="gap-0 py-0">
         <ol className="grid grid-cols-1 lg:grid-cols-3">
@@ -77,35 +71,52 @@ export default function AppPage() {
         </ol>
       </Card>
     </section>
+  );
 
-    <section aria-labelledby="your-workspaces">
-      <SectionHeader
-        id="your-workspaces"
-        title={recent && workspaces && workspaces.length > RECENT_LIMIT ? "Recent workspaces" : "Your workspaces"}
-        actions={recent && recent.length > 0
-          ? <Button variant="link" size="sm" asChild><Link href="/workspaces">All workspaces</Link></Button>
-          : undefined}
-      />
-      {error && workspaces === null ? (
-        <LoadError message={error} onRetry={() => { setError(""); void load(); }} />
-      ) : recent === null ? (
-        <CardGridPlaceholder label="Loading workspaces..." />
-      ) : recent.length === 0 ? (
-        <EmptyState
-          icon={Building}
-          headingLevel="h3"
-          title="Start with a workspace"
-          description="Create a workspace for your team, then add a knowledge base and its first sources."
-          actions={<Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create workspace</Button>}
+  return <>
+    <PageHeader
+      eyebrow="YOUR SPACE"
+      title={<span className="wrap-anywhere">{`Welcome, ${firstName || "there"}.`}</span>}
+      description="Bring what your team knows into one place, organized so it is easy to find and ask about."
+      actions={<Button className="max-sm:flex-1" onClick={() => setCreating(true)}><Plus aria-hidden="true" />New workspace</Button>}
+    />
+
+    <div className="grid grid-cols-1 gap-12">
+      {/* A new user reads how Ekam works first. With a workspace, their own work comes first. */}
+      {workspaces?.length === 0 && guide}
+
+      <section aria-labelledby="your-workspaces">
+        <SectionHeader
+          id="your-workspaces"
+          title={recent && workspaces && workspaces.length > RECENT_LIMIT ? "Recent workspaces" : "Your workspaces"}
+          actions={recent && recent.length > 0
+            ? <Button variant="link" size="sm" asChild><Link href="/workspaces">All workspaces</Link></Button>
+            : undefined}
         />
-      ) : (
-        <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {recent.map(workspace => <li key={workspace.id} className="min-w-0">
-            <WorkspaceCard workspace={workspace} headingLevel="h3" />
-          </li>)}
-        </ul>
-      )}
-    </section>
+        {error && workspaces === null ? (
+          <LoadError message={error} onRetry={() => { setError(""); void load(); }} />
+        ) : recent === null ? (
+          <CardGridPlaceholder label="Loading workspaces..." />
+        ) : recent.length === 0 ? (
+          <EmptyState
+            icon={Building}
+            headingLevel="h3"
+            title="Start with a workspace"
+            description="Create a workspace for your team, then add a knowledge base and its first sources."
+            actions={<Button variant="outline" onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create workspace</Button>}
+          />
+        ) : (
+          <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {recent.map(workspace => <li key={workspace.id} className="min-w-0">
+              <WorkspaceCard workspace={workspace} headingLevel="h3" />
+            </li>)}
+          </ul>
+        )}
+      </section>
+
+      {/* Left out while loading, so it does not appear here and then jump to the top. */}
+      {(error || (workspaces && workspaces.length > 0)) && guide}
+    </div>
 
     <CreateWorkspaceDialog
       open={creating}

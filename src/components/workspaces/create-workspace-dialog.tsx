@@ -49,7 +49,7 @@ export function CreateWorkspaceDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
-        <form className="grid gap-4" onSubmit={event => void submit(event)}>
+        <form className="grid gap-4" onSubmit={event => void submit(event)} noValidate>
           <DialogHeader>
             <DialogTitle>Create a workspace</DialogTitle>
             <DialogDescription>Give your team or organization its own space.</DialogDescription>
@@ -63,7 +63,7 @@ export function CreateWorkspaceDialog({
               maxLength={100}
               required
               value={name}
-              onChange={event => setName(event.target.value)}
+              onChange={event => { setName(event.target.value); setError(""); }}
               aria-invalid={error ? true : undefined}
             />
           </div>

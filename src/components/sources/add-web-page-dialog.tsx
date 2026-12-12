@@ -99,7 +99,7 @@ function AddWebPageForm({
           required
           placeholder="https://example.com/help/getting-started"
           value={url}
-          onChange={event => setUrl(event.target.value)}
+          onChange={event => { setUrl(event.target.value); setError(""); }}
           aria-invalid={error ? true : undefined}
           aria-describedby="web-page-url-hint"
         />

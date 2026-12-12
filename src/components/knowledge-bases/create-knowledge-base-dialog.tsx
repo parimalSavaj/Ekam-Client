@@ -53,7 +53,7 @@ export function CreateKnowledgeBaseDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
-        <form className="grid gap-4" onSubmit={event => void submit(event)}>
+        <form className="grid gap-4" onSubmit={event => void submit(event)} noValidate>
           <DialogHeader>
             <DialogTitle>Create a knowledge base</DialogTitle>
             <DialogDescription>A knowledge base groups the sources on one subject, so answers stay focused.</DialogDescription>
@@ -67,7 +67,7 @@ export function CreateKnowledgeBaseDialog({
               maxLength={100}
               required
               value={name}
-              onChange={event => setName(event.target.value)}
+              onChange={event => { setName(event.target.value); setError(""); }}
               aria-invalid={error ? true : undefined}
             />
           </div>

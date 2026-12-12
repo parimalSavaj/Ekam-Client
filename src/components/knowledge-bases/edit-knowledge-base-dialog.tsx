@@ -76,7 +76,7 @@ function EditForm({
   }
 
   return (
-    <form className="grid gap-4" onSubmit={event => void submit(event)}>
+    <form className="grid gap-4" onSubmit={event => void submit(event)} noValidate>
       <DialogHeader>
         <DialogTitle>Edit knowledge base</DialogTitle>
         <DialogDescription>A clear name and a short description help people pick the right knowledge base.</DialogDescription>
@@ -90,7 +90,7 @@ function EditForm({
           maxLength={100}
           required
           value={name}
-          onChange={event => setName(event.target.value)}
+          onChange={event => { setName(event.target.value); setError(""); }}
           aria-invalid={error ? true : undefined}
         />
       </div>

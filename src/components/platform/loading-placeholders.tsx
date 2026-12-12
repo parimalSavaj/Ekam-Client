@@ -43,6 +43,22 @@ export function RowListPlaceholder({ label, count = 3 }: { label: string; count?
   );
 }
 
+/** Placeholder for divided text rows inside a card that is already on the page (active sessions). */
+export function CardRowsPlaceholder({ label, count = 2 }: { label: string; count?: number }) {
+  return (
+    <div aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <div className="divide-y divide-border border-y" aria-hidden="true">
+        {Array.from({ length: count }, (_, index) => <div key={index} className="grid gap-2 py-4">
+          <span className={`${bar} h-4 w-1/3`} />
+          <span className={`${bar} h-3 w-2/3`} />
+          <span className={`${bar} h-3 w-1/4`} />
+        </div>)}
+      </div>
+    </div>
+  );
+}
+
 /** Placeholder for the title block while the page's own record loads. */
 export function HeaderPlaceholder({ label }: { label: string }) {
   return (

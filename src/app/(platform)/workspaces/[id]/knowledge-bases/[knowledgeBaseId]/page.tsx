@@ -16,7 +16,7 @@ import { SectionHeader } from "@/components/platform/section-header";
 import { AddWebPageDialog } from "@/components/sources/add-web-page-dialog";
 import { DropOverlay } from "@/components/sources/drop-overlay";
 import { ACCEPT_ATTRIBUTE, FILE_RULES_TEXT, sourceTitle, summarizeSources } from "@/components/sources/source-format";
-import { SourceList } from "@/components/sources/source-list";
+import { SourceList, type SourceFilter } from "@/components/sources/source-list";
 import { UploadTray } from "@/components/sources/upload-tray";
 import { useFileDrop } from "@/components/sources/use-file-drop";
 import { useUploadQueue } from "@/components/sources/use-upload-queue";
@@ -42,6 +42,7 @@ export default function KnowledgeBasePage() {
   const [loadError, setLoadError] = useState("");
   const [sources, setSources] = useState<Source[] | null>(null);
   const [sourcesError, setSourcesError] = useState("");
+  const [filter, setFilter] = useState<SourceFilter>("all");
   const [dialog, setDialog] = useState<OpenDialog>("");
   // Kept after the dialog closes so its text does not change during the closing animation.
   const [sourceToDelete, setSourceToDelete] = useState<Source | null>(null);
@@ -84,12 +85,14 @@ export default function KnowledgeBasePage() {
     return () => { cancelled = true; };
   }, [workspaceId]);
 
-  const uploads = useUploadQueue({
-    workspaceId,
-    knowledgeBaseId,
+  function showAdded(source: Source) {
     // Without a loaded list there is nothing to add to; "Try again" loads the full list.
-    onAdded: source => setSources(current => (current ? [source, ...current] : current)),
-  });
+    setSources(current => (current ? [source, ...current] : current));
+    // A type filter could hide what was just added.
+    setFilter("all");
+  }
+
+  const uploads = useUploadQueue({ workspaceId, knowledgeBaseId, onAdded: showAdded });
   // Once files are waiting to be added, adding them is the one main action of the page.
   const hasFilesToAdd = uploads.items.some(item => item.status === "ready");
 
@@ -230,7 +233,8 @@ export default function KnowledgeBasePage() {
       ) : sources === null ? (
         <RowListPlaceholder label="Loading sources..." />
       ) : sources.length === 0 ? (
-        <EmptyState
+        // Files in the upload tray are the first sources on their way, so the invitation steps aside.
+        uploads.items.length === 0 && <EmptyState
           icon={CloudUpload}
           headingLevel="h3"
           className="border-dashed border-input"
@@ -242,7 +246,7 @@ export default function KnowledgeBasePage() {
           </>}
         />
       ) : <>
-        <SourceList sources={sources} onDelete={source => { setSourceToDelete(source); open("delete-source"); }} />
+        <SourceList sources={sources} filter={filter} onFilterChange={setFilter} onDelete={source => { setSourceToDelete(source); open("delete-source"); }} />
         <p className="mt-4 text-xs text-muted-foreground">
           Sources are stored as soon as you add them. Reading and indexing them for questions comes in a later step.
           Drag more files onto this page at any time.
@@ -258,7 +262,7 @@ export default function KnowledgeBasePage() {
       open={dialog === "web-page"}
       onOpenChange={next => setDialog(next ? "web-page" : "")}
       onAdded={source => {
-        setSources(current => (current ? [source, ...current] : current));
+        showAdded(source);
         setDialog("");
         setNotice("Web page added.");
       }}

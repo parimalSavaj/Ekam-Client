@@ -72,7 +72,7 @@ function RenameForm({
   }
 
   return (
-    <form className="grid gap-4" onSubmit={event => void submit(event)}>
+    <form className="grid gap-4" onSubmit={event => void submit(event)} noValidate>
       <DialogHeader>
         <DialogTitle>Rename workspace</DialogTitle>
         <DialogDescription>The new name is used everywhere this workspace appears.</DialogDescription>
@@ -86,7 +86,7 @@ function RenameForm({
           maxLength={100}
           required
           value={name}
-          onChange={event => setName(event.target.value)}
+          onChange={event => { setName(event.target.value); setError(""); }}
           aria-invalid={error ? true : undefined}
         />
       </div>
