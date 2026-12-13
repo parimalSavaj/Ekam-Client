@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert, Clock, LoaderCircle, RotateCcw, X } from "lucide-react";
-import { fileKind, formatFileSize } from "@/components/sources/source-format";
+import { fileKind, formatFileSize, visibleFileName } from "@/components/sources/source-format";
 import type { UploadItem } from "@/components/sources/use-upload-queue";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ function heading({ adding, moving, ready, failed }: { adding: number; moving: nu
 export function UploadTray({
   items,
   confirmError,
+  connectionLost,
   onConfirm,
   onCancelAll,
   onRetry,
@@ -33,6 +34,8 @@ export function UploadTray({
   items: readonly UploadItem[];
   /** Why the last attempt to add the ready files failed as a whole. */
   confirmError: string;
+  /** The connection is gone and the queue goes on by itself when it is back. */
+  connectionLost: boolean;
   onConfirm: () => void;
   onCancelAll: () => void;
   onRetry: (id: number) => void;
@@ -66,19 +69,27 @@ export function UploadTray({
         {adding > 0 && <Button size="sm" loading>Adding...</Button>}
         {moving === 0 && adding === 0 && ready === 0 && failed > 0 && <Button variant="ghost" size="sm" onClick={onClearFailed}>Clear list</Button>}
       </div>
+      {connectionLost && <div className="border-b px-(--card-padding) py-3">
+        <Alert variant="warning">
+          {adding > 0
+            ? "Connection lost. Checking again as soon as you are back online. You do not need to do anything."
+            : "Connection lost. The upload continues by itself when you are back online."}
+        </Alert>
+      </div>}
       {confirmError && <div className="border-b px-(--card-padding) py-3">
         <Alert variant="error">{confirmError}</Alert>
       </div>}
       <ul>
         {items.map(item => {
-          const Kind = fileKind(item.file.name).icon;
+          const name = visibleFileName(item.file.name);
+          const Kind = fileKind(name).icon;
           return <li key={item.id} className="flex items-start gap-3 border-b px-(--card-padding) py-3 last:border-b-0 sm:gap-4">
             {/* Decorative, so phones give its width to the file name and the reason. */}
             <span className="grid size-10 shrink-0 place-items-center rounded-md border bg-secondary max-sm:hidden" aria-hidden="true">
               <Kind className="size-5 text-muted-foreground" strokeWidth={1.75} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium wrap-anywhere">{item.file.name}</p>
+              <p className="text-sm font-medium wrap-anywhere">{name}</p>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 {(item.status === "uploading" || item.status === "adding") && <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                   <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -103,7 +114,7 @@ export function UploadTray({
               variant="ghost"
               size="icon-sm"
               className="-mr-2 shrink-0"
-              aria-label={`Remove ${item.file.name} from the list`}
+              aria-label={`Remove ${name} from the list`}
               onClick={() => onDismiss(item.id)}
             >
               <X aria-hidden="true" />

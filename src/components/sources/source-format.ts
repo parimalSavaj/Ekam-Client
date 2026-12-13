@@ -7,9 +7,17 @@ export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.join(",");
 export const ACCEPTED_DESCRIPTION = "PDF, TXT, Markdown, CSV, JSON or HTML";
 export const FILE_RULES_TEXT = `${ACCEPTED_DESCRIPTION}, up to ${MAX_FILE_MB} MB each.`;
 
+/**
+ * The file name without the invisible characters that change the reading direction. With those, a name
+ * can look like "invoicetxt.pdf" while it really ends in ".txt". The server removes them as well.
+ */
+export function visibleFileName(name: string): string {
+  return name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
+}
+
 /** Why a file cannot be uploaded, or null when it can. Checked before anything is sent. */
 export function fileProblem(file: File): string | null {
-  const name = file.name.toLowerCase();
+  const name = visibleFileName(file.name).toLowerCase();
   if (!ACCEPTED_EXTENSIONS.some(extension => name.endsWith(extension))) {
     return `This file type is not supported. Use ${ACCEPTED_DESCRIPTION}.`;
   }

@@ -87,7 +87,8 @@ export default function KnowledgeBasePage() {
 
   function showAdded(source: Source) {
     // Without a loaded list there is nothing to add to; "Try again" loads the full list.
-    setSources(current => (current ? [source, ...current] : current));
+    // It can already be in the list when the answer to adding it arrived late.
+    setSources(current => (current ? [source, ...current.filter(other => other.id !== source.id)] : current));
     // A type filter could hide what was just added.
     setFilter("all");
   }
@@ -221,6 +222,7 @@ export default function KnowledgeBasePage() {
       {uploads.items.length > 0 && <UploadTray
         items={uploads.items}
         confirmError={uploads.confirmError}
+        connectionLost={uploads.connectionLost}
         onConfirm={() => { void confirmFiles(); }}
         onCancelAll={cancelFiles}
         onRetry={uploads.retry}

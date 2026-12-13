@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api-client";
+import { withRetries } from "@/lib/connection";
 
 export type SourceType = "pdf" | "web_page" | "text_file";
 export type SourceStatus = "stored" | "processing" | "ready" | "failed";
@@ -70,6 +71,32 @@ export type MultipartUploadLink = {
 
 export type UploadLink = SingleUploadLink | MultipartUploadLink;
 
+/** A part that storage has received, with the ETag it answered with. */
+type SentPart = { partNumber: number; etag: string };
+
+/** One file on its way to storage. Keep it when sending fails: sending again continues after the parts already sent. */
+export type UploadProgress = {
+  link: UploadLink;
+  /** When the link was received (Date.now()). */
+  receivedAt: number;
+  /** Kind multipart only. Grows while the file is being sent. */
+  sentParts: SentPart[];
+};
+
+// Links work for 15 minutes (single) and 60 minutes (multipart). They are replaced a little earlier.
+const SINGLE_LINK_USABLE_MS = 13 * 60 * 1_000;
+const MULTIPART_LINK_USABLE_MS = 55 * 60 * 1_000;
+
+/** False when the link is about to expire, so the file needs a new one and starts from the beginning. */
+export function isLinkUsable({ link, receivedAt }: UploadProgress): boolean {
+  return Date.now() - receivedAt < (link.kind === "single" ? SINGLE_LINK_USABLE_MS : MULTIPART_LINK_USABLE_MS);
+}
+
+/** Longest wait for one file or part, so a connection that hangs is noticed. Slow connections still fit. */
+const SEND_TIMEOUT_MS = 10 * 60 * 1_000;
+/** Longest wait for the answer to a confirm. Asking again is safe, so it does not have to be exact. */
+const CONFIRM_TIMEOUT_MS = 90 * 1_000;
+
 /** The answer for one requested file: a link to upload to, or the reason the file was rejected. */
 export type UploadLinkResult = {
   name: string;
@@ -82,6 +109,8 @@ export type ConfirmResult = {
   uploadId: string;
   source: Source | null;
   error: string | null;
+  /** True when the file is still in storage, so the same upload can be confirmed again. */
+  retryable: boolean;
 };
 
 /**
@@ -100,9 +129,14 @@ export async function requestUploadLinks(
   return data.files;
 }
 
-/** Answers to a file or link storage will not accept; trying again cannot fix those. */
+/** Storage does not accept the file or the link (expired, or the upload is gone). The file needs a new link. */
 function isRefusedByStorage(status: number): boolean {
-  return status === 400 || status === 403;
+  return status === 400 || status === 403 || status === 404;
+}
+
+/** True when sending with the same link again cannot work, so the file has to start over with a new one. */
+export function needsNewLink(cause: unknown): boolean {
+  return cause instanceof ApiRequestError && isRefusedByStorage(cause.status);
 }
 
 /** Sends one request straight to object storage and returns its response, or throws an ApiRequestError. */
@@ -134,55 +168,48 @@ async function sendSingleFileToStorage(link: SingleUploadLink, file: File): Prom
   // Storage reads the fields in order and needs the file last.
   for (const [name, value] of Object.entries(link.fields)) form.append(name, value);
   form.append("file", file);
-  await sendToStorage(() => fetch(link.url, { method: "POST", body: form }));
+  await withRetries(() => sendToStorage(() =>
+    fetch(link.url, { method: "POST", body: form, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) })));
 }
 
 /**
  * Step 2 for a bigger file (kind multipart): sends one part at a time with PUT, straight to object
- * storage, and keeps the ETag header storage answers with for each part. Calls onProgress after every
- * part so the caller can show how much of the file has been sent.
+ * storage, and keeps the ETag header storage answers with for each part. Parts that are already in
+ * sentParts are skipped, so a failed upload continues where it stopped.
  */
-async function sendMultipartFileToStorage(
-  link: MultipartUploadLink,
-  file: File,
-  onProgress?: (sentBytes: number) => void,
-): Promise<{ partNumber: number; etag: string }[]> {
-  const parts: { partNumber: number; etag: string }[] = [];
-  let sentBytes = 0;
+async function sendMissingPartsToStorage(link: MultipartUploadLink, sentParts: SentPart[], file: File): Promise<void> {
+  const sent = new Set(sentParts.map(part => part.partNumber));
   for (const part of link.parts) {
+    if (sent.has(part.partNumber)) continue;
     const start = (part.partNumber - 1) * link.partSizeBytes;
-    const end = Math.min(start + link.partSizeBytes, file.size);
-    const body = file.slice(start, end);
-    const response = await sendToStorage(() => fetch(part.url, { method: "PUT", body }));
+    const body = file.slice(start, Math.min(start + link.partSizeBytes, file.size));
+    const response = await withRetries(() => sendToStorage(() =>
+      fetch(part.url, { method: "PUT", body, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) })));
     const etag = response.headers.get("ETag");
     if (etag === null) {
       throw new ApiRequestError(0, "File storage did not confirm part of the upload. Please try again.");
     }
-    parts.push({ partNumber: part.partNumber, etag });
-    sentBytes += end - start;
-    onProgress?.(sentBytes);
+    sentParts.push({ partNumber: part.partNumber, etag });
   }
-  return parts;
 }
 
 /**
  * Step 2: sends the file straight to object storage, not through the Ekam server, either in one
  * request (kind single) or part by part (kind multipart, which is then joined by completeMultipartUpload).
+ * Short problems are retried here. When it still fails, call it again with the same progress to continue.
  */
 export async function sendFileToStorage(
   workspaceId: string,
   knowledgeBaseId: string,
-  link: UploadLink,
+  { link, sentParts }: UploadProgress,
   file: File,
-  onProgress?: (sentBytes: number) => void,
 ): Promise<void> {
   if (link.kind === "single") {
     await sendSingleFileToStorage(link, file);
-    onProgress?.(file.size);
     return;
   }
-  const parts = await sendMultipartFileToStorage(link, file, onProgress);
-  await completeMultipartUpload(workspaceId, knowledgeBaseId, link.uploadId, parts);
+  await sendMissingPartsToStorage(link, sentParts, file);
+  await withRetries(() => completeMultipartUpload(workspaceId, knowledgeBaseId, link.uploadId, sentParts));
 }
 
 /**
@@ -194,7 +221,7 @@ export function completeMultipartUpload(
   workspaceId: string,
   knowledgeBaseId: string,
   uploadId: string,
-  parts: readonly { partNumber: number; etag: string }[],
+  parts: readonly SentPart[],
 ): Promise<{ uploadId: string }> {
   return apiRequest<{ uploadId: string }>(
     `${basePath(workspaceId, knowledgeBaseId)}/files/uploads/${encodeURIComponent(uploadId)}/complete`,
@@ -204,7 +231,8 @@ export function completeMultipartUpload(
 
 /**
  * Step 3: turns uploaded files into sources. The server checks each file again, so every file has its own
- * result, in the same order as the files that were sent.
+ * result, in the same order as the files that were sent. Safe to call again when the answer was lost:
+ * a file that was already added answers with the same source.
  */
 export async function confirmFileUploads(
   workspaceId: string,
@@ -214,6 +242,7 @@ export async function confirmFileUploads(
   const data = await apiRequest<{ files: ConfirmResult[] }>(`${basePath(workspaceId, knowledgeBaseId)}/files/confirm`, {
     method: "POST",
     body: { files },
+    timeoutMs: CONFIRM_TIMEOUT_MS,
   });
   return data.files;
 }
