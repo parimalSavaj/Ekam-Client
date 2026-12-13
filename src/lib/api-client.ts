@@ -65,7 +65,9 @@ export async function apiRequest<T>(path: string, { method = "GET", body, timeou
   if (!response.ok) {
     if (response.status === 401) throw new ApiRequestError(401, "Your session has ended. Please log in again.");
     const message = isRecord(payload) && typeof payload.message === "string" ? payload.message : FALLBACK_MESSAGE;
-    throw new ApiRequestError(response.status, message);
+    // Sent only when the server itself failed. The same code is in the server's logs, so it helps to find the cause.
+    const code = isRecord(payload) && typeof payload.requestId === "string" ? ` (Error code: ${payload.requestId})` : "";
+    throw new ApiRequestError(response.status, `${message}${code}`);
   }
 
   if (!isRecord(payload) || !("data" in payload)) throw new ApiRequestError(response.status, FALLBACK_MESSAGE);
