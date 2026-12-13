@@ -30,9 +30,36 @@ function basePath(workspaceId: string, knowledgeBaseId: string): string {
   return `/api/workspaces/${encodeURIComponent(workspaceId)}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/sources`;
 }
 
-export async function listSources(workspaceId: string, knowledgeBaseId: string): Promise<Source[]> {
-  const data = await apiRequest<{ sources: Source[] }>(basePath(workspaceId, knowledgeBaseId));
-  return data.sources;
+/** The whole knowledge base, counted by the server, whatever page or type is shown. */
+export type SourcesSummary = {
+  total: number;
+  totalSizeBytes: number;
+  countByType: Record<SourceType, number>;
+};
+
+export type SourcePage = {
+  sources: Source[];
+  /** Starts at 1. */
+  page: number;
+  pageSize: number;
+  /** Sources on all pages of this list: of the requested type, or of every type. */
+  total: number;
+  summary: SourcesSummary;
+};
+
+/** Rows per page. */
+const PAGE_SIZE = 20;
+
+/** One page, newest first. A type of null lists every type. A page after the last one comes back empty. */
+export function listSources(
+  workspaceId: string,
+  knowledgeBaseId: string,
+  page: number,
+  type: SourceType | null,
+): Promise<SourcePage> {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+  if (type !== null) query.set("type", type);
+  return apiRequest<SourcePage>(`${basePath(workspaceId, knowledgeBaseId)}?${query}`);
 }
 
 export function addWebPageSource(workspaceId: string, knowledgeBaseId: string, url: string): Promise<Source> {

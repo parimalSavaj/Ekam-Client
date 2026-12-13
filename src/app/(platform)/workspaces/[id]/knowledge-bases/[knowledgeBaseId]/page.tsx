@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CloudUpload, Globe, Pencil, Trash, Upload } from "lucide-react";
 import { EditKnowledgeBaseDialog } from "@/components/knowledge-bases/edit-knowledge-base-dialog";
 import { ActionMenu } from "@/components/platform/action-menu";
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/platform/empty-state";
 import { LoadError } from "@/components/platform/load-error";
 import { HeaderPlaceholder, RowListPlaceholder } from "@/components/platform/loading-placeholders";
 import { PageHeader } from "@/components/platform/page-header";
+import { Pagination } from "@/components/platform/pagination";
 import { SectionHeader } from "@/components/platform/section-header";
 import { AddWebPageDialog } from "@/components/sources/add-web-page-dialog";
 import { DropOverlay } from "@/components/sources/drop-overlay";
@@ -25,13 +26,19 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/components/workspaces/format-date";
 import { ApiRequestError, errorMessage } from "@/lib/api-client";
 import { deleteKnowledgeBase, getKnowledgeBase, type KnowledgeBase } from "@/lib/knowledge-bases-api";
-import { deleteSource, listSources, type Source } from "@/lib/sources-api";
+import { pageFrom } from "@/lib/page-number";
+import { deleteSource, listSources, type Source, type SourcePage, type SourceType } from "@/lib/sources-api";
 import { getWorkspace } from "@/lib/workspaces-api";
 
 type LoadState = "loading" | "ready" | "missing" | "error";
 type OpenDialog = "" | "web-page" | "edit" | "delete-knowledge-base" | "delete-source";
 
-const newestFirst = (a: Source, b: Source) => b.createdAt.localeCompare(a.createdAt);
+const HEADING_ID = "sources-heading";
+
+/** The type filter in the address. Anything else means every type. */
+function typeFrom(value: string | null): SourceType | null {
+  return value === "pdf" || value === "web_page" || value === "text_file" ? value : null;
+}
 
 export default function KnowledgeBasePage() {
   const router = useRouter();
@@ -40,9 +47,17 @@ export default function KnowledgeBasePage() {
   const [workspaceName, setWorkspaceName] = useState<string | null>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState("");
-  const [sources, setSources] = useState<Source[] | null>(null);
-  const [sourcesError, setSourcesError] = useState("");
-  const [filter, setFilter] = useState<SourceFilter>("all");
+  const searchParams = useSearchParams();
+  const page = pageFrom(searchParams.get("page"));
+  const type = typeFrom(searchParams.get("type"));
+  const basePath = `/workspaces/${workspaceId}/knowledge-bases/${knowledgeBaseId}`;
+  // The last page that loaded. It stays on screen while the next one loads.
+  const [list, setList] = useState<SourcePage | null>(null);
+  const [listError, setListError] = useState("");
+  const [listAttempt, setListAttempt] = useState(0);
+  // A source was added or deleted, so what is on screen is out of date until the list has loaded again.
+  const [refreshing, setRefreshing] = useState(false);
+  const shown = useRef<{ page: number; type: SourceType | null } | null>(null);
   const [dialog, setDialog] = useState<OpenDialog>("");
   // Kept after the dialog closes so its text does not change during the closing animation.
   const [sourceToDelete, setSourceToDelete] = useState<Source | null>(null);
@@ -64,17 +79,48 @@ export default function KnowledgeBasePage() {
     }
   }, [workspaceId, knowledgeBaseId]);
 
-  const loadSources = useCallback(async () => {
-    try {
-      setSources((await listSources(workspaceId, knowledgeBaseId)).sort(newestFirst));
-    } catch (cause) {
-      setSourcesError(errorMessage(cause));
-    }
-  }, [workspaceId, knowledgeBaseId]);
+  useEffect(() => {
+    queueMicrotask(() => { void loadKnowledgeBase(); });
+  }, [loadKnowledgeBase]);
+
+  const hrefFor = useCallback((targetPage: number, targetType: SourceType | null) => {
+    const query = new URLSearchParams();
+    if (targetType !== null) query.set("type", targetType);
+    if (targetPage > 1) query.set("page", String(targetPage));
+    return query.size > 0 ? `${basePath}?${query}` : basePath;
+  }, [basePath]);
 
   useEffect(() => {
-    queueMicrotask(() => { void loadKnowledgeBase(); void loadSources(); });
-  }, [loadKnowledgeBase, loadSources]);
+    // Set when another page or type is opened first, so a slow answer never replaces a newer one.
+    let cancelled = false;
+    listSources(workspaceId, knowledgeBaseId, page, type)
+      .then(result => {
+        if (cancelled) return;
+        const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+        // The type or the page no longer exists, for example after its last source was deleted.
+        if (type !== null && result.total === 0) { router.replace(hrefFor(1, null), { scroll: false }); return; }
+        if (page > lastPage) { router.replace(hrefFor(lastPage, type), { scroll: false }); return; }
+        setListError("");
+        setRefreshing(false);
+        setList(result);
+        // After a page change, start at the top of the new page. The link that was used may be gone or disabled now.
+        // Choosing a type keeps the focus on the filter.
+        if (shown.current && shown.current.type === type && shown.current.page !== page) document.getElementById(HEADING_ID)?.focus();
+        shown.current = { page, type };
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setRefreshing(false);
+        setListError(errorMessage(cause));
+      });
+    return () => { cancelled = true; };
+  }, [workspaceId, knowledgeBaseId, page, type, listAttempt, router, hrefFor]);
+
+  /** Loads the page on screen and the totals again. */
+  function refreshList() {
+    setRefreshing(true);
+    setListAttempt(attempt => attempt + 1);
+  }
 
   // Only used to label the middle crumb. If it fails the crumb says "Workspace" and the page still works.
   useEffect(() => {
@@ -85,15 +131,13 @@ export default function KnowledgeBasePage() {
     return () => { cancelled = true; };
   }, [workspaceId]);
 
-  function showAdded(source: Source) {
-    // Without a loaded list there is nothing to add to; "Try again" loads the full list.
-    // It can already be in the list when the answer to adding it arrived late.
-    setSources(current => (current ? [source, ...current.filter(other => other.id !== source.id)] : current));
-    // A type filter could hide what was just added.
-    setFilter("all");
+  /** New sources are at the top of the first page. A type filter could hide them, so it is cleared. */
+  function showAdded() {
+    refreshList();
+    router.replace(hrefFor(1, null), { scroll: false });
   }
 
-  const uploads = useUploadQueue({ workspaceId, knowledgeBaseId, onAdded: showAdded });
+  const uploads = useUploadQueue({ workspaceId, knowledgeBaseId });
   // Once files are waiting to be added, adding them is the one main action of the page.
   const hasFilesToAdd = uploads.items.some(item => item.status === "ready");
 
@@ -105,7 +149,9 @@ export default function KnowledgeBasePage() {
   async function confirmFiles() {
     setNotice("");
     const added = await uploads.confirm();
-    if (added > 0) setNotice(added === 1 ? "1 file added." : `${added} files added.`);
+    if (added === 0) return;
+    showAdded();
+    setNotice(added === 1 ? "1 file added." : `${added} files added.`);
   }
 
   function cancelFiles() {
@@ -143,7 +189,9 @@ export default function KnowledgeBasePage() {
       if (!(cause instanceof ApiRequestError && cause.status === 404)) throw cause;
     }
     const removedId = sourceToDelete.id;
-    setSources(current => current?.filter(source => source.id !== removedId) ?? current);
+    // The row goes away at once. The refresh brings the totals and the source that moves up from the next page.
+    setList(current => current && { ...current, sources: current.sources.filter(source => source.id !== removedId) });
+    refreshList();
     setNotice("Source deleted.");
   }
 
@@ -176,7 +224,7 @@ export default function KnowledgeBasePage() {
     </>;
   }
 
-  const meta = <DotList items={[...(sources ? summarizeSources(sources) : []), `Created ${formatDate(knowledgeBase.createdAt)}`]} />;
+  const meta = <DotList items={[...(list ? summarizeSources(list.summary) : []), `Created ${formatDate(knowledgeBase.createdAt)}`]} />;
 
   return <div className="max-w-4xl">
     <Breadcrumbs items={trail(knowledgeBase.name)} />
@@ -216,8 +264,8 @@ export default function KnowledgeBasePage() {
 
     {notice && <Alert variant="success" className="mb-6">{notice}</Alert>}
 
-    <section aria-labelledby="sources-heading">
-      <SectionHeader id="sources-heading" title="Sources" count={sources?.length || undefined} />
+    <section aria-labelledby={HEADING_ID} aria-busy={refreshing || (!listError && (list?.page !== page || list === null))}>
+      <SectionHeader id={HEADING_ID} title="Sources" count={list?.summary.total || undefined} />
 
       {uploads.items.length > 0 && <UploadTray
         items={uploads.items}
@@ -230,11 +278,11 @@ export default function KnowledgeBasePage() {
         onClearFailed={uploads.clearFailed}
       />}
 
-      {sourcesError && sources === null ? (
-        <LoadError message={sourcesError} onRetry={() => { setSourcesError(""); void loadSources(); }} />
-      ) : sources === null ? (
+      {listError ? (
+        <LoadError message={listError} onRetry={() => { setListError(""); refreshList(); }} />
+      ) : list === null || (refreshing && list.sources.length === 0) ? (
         <RowListPlaceholder label="Loading sources..." />
-      ) : sources.length === 0 ? (
+      ) : list.summary.total === 0 ? (
         // Files in the upload tray are the first sources on their way, so the invitation steps aside.
         uploads.items.length === 0 && <EmptyState
           icon={CloudUpload}
@@ -248,7 +296,19 @@ export default function KnowledgeBasePage() {
           </>}
         />
       ) : <>
-        <SourceList sources={sources} filter={filter} onFilterChange={setFilter} onDelete={source => { setSourceToDelete(source); open("delete-source"); }} />
+        <SourceList
+          sources={list.sources}
+          summary={list.summary}
+          filter={type ?? "all"}
+          onFilterChange={(next: SourceFilter) => router.replace(hrefFor(1, next === "all" ? null : next), { scroll: false })}
+          onDelete={source => { setSourceToDelete(source); open("delete-source"); }}
+        />
+        <Pagination
+          label="Source pages"
+          page={list.page}
+          pageCount={Math.ceil(list.total / list.pageSize)}
+          hrefFor={target => hrefFor(target, type)}
+        />
         <p className="mt-4 text-xs text-muted-foreground">
           Sources are stored as soon as you add them. Reading and indexing them for questions comes in a later step.
           Drag more files onto this page at any time.
@@ -263,8 +323,8 @@ export default function KnowledgeBasePage() {
       knowledgeBaseId={knowledgeBase.id}
       open={dialog === "web-page"}
       onOpenChange={next => setDialog(next ? "web-page" : "")}
-      onAdded={source => {
-        showAdded(source);
+      onAdded={() => {
+        showAdded();
         setDialog("");
         setNotice("Web page added.");
       }}
@@ -292,7 +352,7 @@ export default function KnowledgeBasePage() {
         : <>This permanently deletes &ldquo;{sourceToDelete ? shortSourceTitle(sourceToDelete) : ""}&rdquo; and its stored file. This cannot be undone.</>}
       keepLabel="Keep source"
       onConfirm={removeSource}
-      focusAfterDelete={() => document.getElementById("sources-heading")}
+      focusAfterDelete={() => document.getElementById(HEADING_ID)}
     />
   </div>;
 }

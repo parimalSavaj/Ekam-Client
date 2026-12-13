@@ -1,5 +1,5 @@
 import { FileBraces, FileCode, FileSpreadsheet, FileText, FileType, Globe, type LucideIcon } from "lucide-react";
-import { MAX_FILE_MB, type Source, type SourceStatus, type SourceType } from "@/lib/sources-api";
+import { MAX_FILE_MB, type Source, type SourceStatus, type SourcesSummary, type SourceType } from "@/lib/sources-api";
 
 /** File extensions the server accepts. The server checks the type and the content again. */
 export const ACCEPTED_EXTENSIONS = [".pdf", ".txt", ".md", ".markdown", ".csv", ".json", ".html", ".htm"] as const;
@@ -83,13 +83,14 @@ export const SOURCE_STATUS_VARIANT: Record<SourceStatus, "neutral" | "info" | "s
   failed: "error",
 };
 
-/** File size for people, such as "482 KB" or "1.4 MB". */
+/** File size for people, such as "482 KB", "1.4 MB" or "2.1 GB". */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kilobytes = bytes / 1024;
   if (kilobytes < 1024) return `${Math.round(kilobytes)} KB`;
   const megabytes = kilobytes / 1024;
-  return `${megabytes.toFixed(megabytes < 10 ? 1 : 0)} MB`;
+  if (megabytes < 1024) return `${megabytes.toFixed(megabytes < 10 ? 1 : 0)} MB`;
+  return `${(megabytes / 1024).toFixed(1)} GB`;
 }
 
 /** A web address without its scheme, for display: "example.com/docs/start". */
@@ -113,10 +114,9 @@ export function shortSourceTitle(source: Pick<Source, "type" | "name" | "url">):
   return title.length > SHORT_TITLE_LENGTH ? `${title.slice(0, SHORT_TITLE_LENGTH)}…` : title;
 }
 
-/** ["6 sources", "4.2 MB"] for the page header; the size is left out when nothing is stored. */
-export function summarizeSources(sources: readonly Pick<Source, "sizeBytes">[]): string[] {
-  if (sources.length === 0) return ["No sources yet"];
-  const count = sources.length === 1 ? "1 source" : `${sources.length} sources`;
-  const bytes = sources.reduce((total, source) => total + (source.sizeBytes ?? 0), 0);
-  return bytes > 0 ? [count, formatFileSize(bytes)] : [count];
+/** ["6 sources", "4.2 MB"] for the page header; the size is left out when no files are stored. */
+export function summarizeSources({ total, totalSizeBytes }: SourcesSummary): string[] {
+  if (total === 0) return ["No sources yet"];
+  const count = total === 1 ? "1 source" : `${total} sources`;
+  return totalSizeBytes > 0 ? [count, formatFileSize(totalSizeBytes)] : [count];
 }

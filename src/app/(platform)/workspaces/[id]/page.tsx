@@ -21,6 +21,7 @@ import { formatDate } from "@/components/workspaces/format-date";
 import { RenameWorkspaceDialog } from "@/components/workspaces/rename-workspace-dialog";
 import { ApiRequestError, errorMessage } from "@/lib/api-client";
 import { listKnowledgeBases, type KnowledgeBasePage } from "@/lib/knowledge-bases-api";
+import { pageFrom } from "@/lib/page-number";
 import { deleteWorkspace, getWorkspace, type Workspace } from "@/lib/workspaces-api";
 
 type LoadState = "loading" | "ready" | "missing" | "error";
@@ -29,12 +30,6 @@ type OpenDialog = "" | "create" | "rename" | "delete";
 const TRAIL_ROOT = { label: "Workspaces", href: "/workspaces" };
 
 const HEADING_ID = "knowledge-bases-heading";
-
-/** The page number in the address. Anything that is not a whole number of 1 or more means page 1. */
-function pageFrom(value: string | null): number {
-  const page = Number(value);
-  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
-}
 
 export default function WorkspacePage() {
   const router = useRouter();

@@ -13,7 +13,6 @@ import {
   requestUploadLinks,
   sendFileToStorage,
   type ConfirmResult,
-  type Source,
   type UploadLinkResult,
   type UploadProgress,
 } from "@/lib/sources-api";
@@ -95,12 +94,9 @@ function toProgress(result: UploadLinkResult | undefined): UploadProgress {
 export function useUploadQueue({
   workspaceId,
   knowledgeBaseId,
-  onAdded,
 }: {
   workspaceId: string;
   knowledgeBaseId: string;
-  /** Called with every file that became a source. */
-  onAdded: (source: Source) => void;
 }) {
   const [items, setItems] = useState<UploadItem[]>([]);
   // Why the last confirm request failed as a whole. The files stay ready, so the user can confirm again.
@@ -120,9 +116,9 @@ export function useUploadQueue({
   const nextId = useRef(1);
   const uploading = useRef(false);
   const confirming = useRef(false);
-  const latest = useRef({ workspaceId, knowledgeBaseId, onAdded });
+  const latest = useRef({ workspaceId, knowledgeBaseId });
   useEffect(() => {
-    latest.current = { workspaceId, knowledgeBaseId, onAdded };
+    latest.current = { workspaceId, knowledgeBaseId };
   });
 
   const commit = useCallback((next: UploadItem[]) => {
@@ -294,7 +290,6 @@ export function useUploadQueue({
             if (result?.source) {
               commit(itemsRef.current.filter(other => other.id !== item.id));
               added++;
-              latest.current.onAdded(result.source);
             } else if (result?.retryable) {
               // A temporary problem. The file is still in storage, so it can be added again as it is.
               patch([item.id], { status: "ready" });

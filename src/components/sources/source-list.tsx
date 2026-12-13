@@ -15,7 +15,7 @@ import { formatDate } from "@/components/workspaces/format-date";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Source, SourceType } from "@/lib/sources-api";
+import type { Source, SourcesSummary, SourceType } from "@/lib/sources-api";
 import { cn } from "@/lib/utils";
 
 export type SourceFilter = "all" | SourceType;
@@ -80,53 +80,47 @@ function Rows({ sources, onDelete }: { sources: readonly Source[]; onDelete: (so
 }
 
 /**
- * The knowledge base's sources, newest first. A type filter appears once the list holds more
- * than one kind of source. The page owns the filter, so it can show everything again after adding.
+ * One page of the knowledge base's sources, newest first. A type filter appears once the knowledge base
+ * holds more than one kind of source. The server filters and counts, because a page is only part of the list.
  */
 export function SourceList({
   sources,
+  summary,
   filter,
   onFilterChange,
   onDelete,
 }: {
   sources: readonly Source[];
+  summary: SourcesSummary;
   filter: SourceFilter;
   onFilterChange: (filter: SourceFilter) => void;
   onDelete: (source: Source) => void;
 }) {
-  const types = TYPE_ORDER.filter(type => sources.some(source => source.type === type));
+  const types = TYPE_ORDER.filter(type => summary.countByType[type] > 0);
 
   if (types.length < 2) return <Rows sources={sources} onDelete={onDelete} />;
 
-  // A filter whose last source was deleted falls back to everything.
-  const active: SourceFilter = filter !== "all" && !types.includes(filter) ? "all" : filter;
   const options: { value: SourceFilter; label: string; count: number }[] = [
-    { value: "all", label: "All", count: sources.length },
-    ...types.map(type => ({
-      value: type,
-      label: SOURCE_TYPE_PLURAL[type],
-      count: sources.filter(source => source.type === type).length,
-    })),
+    { value: "all", label: "All", count: summary.total },
+    ...types.map(type => ({ value: type, label: SOURCE_TYPE_PLURAL[type], count: summary.countByType[type] })),
   ];
 
   return (
-    <Tabs value={active} onValueChange={value => onFilterChange(value as SourceFilter)} className="gap-4">
+    <Tabs value={filter} onValueChange={value => onFilterChange(value as SourceFilter)} className="gap-4">
       {/* No overflow clipping: it would cut off the focus ring. The pills wrap on narrow screens. */}
       <TabsList variant="pill" aria-label="Show sources by type" className="flex-wrap justify-start">
         {options.map(option => <TabsTrigger key={option.value} value={option.value} className="flex-none">
           {option.label}<span className="tabular-nums">{option.count}</span>
         </TabsTrigger>)}
       </TabsList>
+      {/* Only the panel of the chosen type is on the page. */}
       {options.map(option => <TabsContent
         key={option.value}
         value={option.value}
         tabIndex={-1}
         className="focus-visible:outline-none"
       >
-        <Rows
-          sources={option.value === "all" ? sources : sources.filter(source => source.type === option.value)}
-          onDelete={onDelete}
-        />
+        <Rows sources={sources} onDelete={onDelete} />
       </TabsContent>)}
     </Tabs>
   );
