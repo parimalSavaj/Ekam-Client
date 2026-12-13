@@ -105,6 +105,14 @@ export function sourceTitle(source: Pick<Source, "type" | "name" | "url">): stri
   return source.type === "web_page" && source.url ? displayAddress(source.url) : source.name;
 }
 
+const SHORT_TITLE_LENGTH = 120;
+
+/** The same name, cut off when it is very long, for use inside a sentence. */
+export function shortSourceTitle(source: Pick<Source, "type" | "name" | "url">): string {
+  const title = sourceTitle(source);
+  return title.length > SHORT_TITLE_LENGTH ? `${title.slice(0, SHORT_TITLE_LENGTH)}…` : title;
+}
+
 /** ["6 sources", "4.2 MB"] for the page header; the size is left out when nothing is stored. */
 export function summarizeSources(sources: readonly Pick<Source, "sizeBytes">[]): string[] {
   if (sources.length === 0) return ["No sources yet"];

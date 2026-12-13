@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Source, SourceType } from "@/lib/sources-api";
+import { cn } from "@/lib/utils";
 
 export type SourceFilter = "all" | SourceType;
 
@@ -32,7 +33,13 @@ function SourceRow({ source, onDelete }: { source: Source; onDelete: (source: So
         <kind.icon className="size-5 text-muted-foreground" strokeWidth={1.75} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium wrap-anywhere">{title}</p>
+        {/* A web address can be very long. "Open web page" in the row's menu still has all of it. */}
+        <p
+          className={cn("text-sm font-medium wrap-anywhere", source.type === "web_page" && "line-clamp-2")}
+          title={source.type === "web_page" ? title : undefined}
+        >
+          {title}
+        </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           <Badge variant={SOURCE_STATUS_VARIANT[source.status]}>{SOURCE_STATUS_LABEL[source.status]}</Badge>
           <DotList

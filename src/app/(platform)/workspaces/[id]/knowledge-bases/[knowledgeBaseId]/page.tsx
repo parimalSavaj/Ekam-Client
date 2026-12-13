@@ -15,7 +15,7 @@ import { PageHeader } from "@/components/platform/page-header";
 import { SectionHeader } from "@/components/platform/section-header";
 import { AddWebPageDialog } from "@/components/sources/add-web-page-dialog";
 import { DropOverlay } from "@/components/sources/drop-overlay";
-import { ACCEPT_ATTRIBUTE, FILE_RULES_TEXT, sourceTitle, summarizeSources } from "@/components/sources/source-format";
+import { ACCEPT_ATTRIBUTE, FILE_RULES_TEXT, shortSourceTitle, summarizeSources } from "@/components/sources/source-format";
 import { SourceList, type SourceFilter } from "@/components/sources/source-list";
 import { UploadTray } from "@/components/sources/upload-tray";
 import { useFileDrop } from "@/components/sources/use-file-drop";
@@ -288,8 +288,8 @@ export default function KnowledgeBasePage() {
       onOpenChange={next => setDialog(next ? "delete-source" : "")}
       title="Delete this source?"
       description={sourceToDelete?.type === "web_page"
-        ? <>This removes the web page &ldquo;{sourceTitle(sourceToDelete)}&rdquo; from this knowledge base. This cannot be undone.</>
-        : <>This permanently deletes &ldquo;{sourceToDelete ? sourceTitle(sourceToDelete) : ""}&rdquo; and its stored file. This cannot be undone.</>}
+        ? <>This removes the web page &ldquo;{shortSourceTitle(sourceToDelete)}&rdquo; from this knowledge base. This cannot be undone.</>
+        : <>This permanently deletes &ldquo;{sourceToDelete ? shortSourceTitle(sourceToDelete) : ""}&rdquo; and its stored file. This cannot be undone.</>}
       keepLabel="Keep source"
       onConfirm={removeSource}
       focusAfterDelete={() => document.getElementById("sources-heading")}
